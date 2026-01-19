@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Find Hub Location Alert",
+  "version": "1.0",
+  "description": "Get audible notifications when a person moves in Find Hub",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "notifications",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://www.google.com/android/find/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.google.com/android/find/*"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Find Hub Location Alert"
+  },
+  "externally_connectable": {
+    "matches": ["https://www.google.com/*"]
+  }
+}
