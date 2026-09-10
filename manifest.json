@@ -4,8 +4,6 @@
   "version": "1.0",
   "description": "Get audible notifications when a person moves in Find Hub",
   "permissions": [
-    "activeTab",
-    "scripting",
     "storage",
     "notifications",
     "offscreen"
@@ -14,6 +12,7 @@
     "https://www.google.com/android/find/*"
   ],
   "background": {
+    "scripts": ["background.js"],
     "service_worker": "background.js"
   },
   "content_scripts": [
@@ -29,5 +28,14 @@
   },
   "externally_connectable": {
     "matches": ["https://www.google.com/*"]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "findhub-location-alert@findhub-alert-extension",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
   }
 }

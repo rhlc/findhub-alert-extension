@@ -254,6 +254,129 @@ function notifyLocationChange(personName, oldLocation, newLocation) {
   }, (response) => {
     console.log('Notification sent:', response);
   });
+
+  // Show an in-page visual alert on the Find Hub tab itself, so movement is
+  // visible even when OS notifications are missed or suppressed.
+  showVisualAlert(personName, newLocation);
+}
+
+// --- In-page visual alert ------------------------------------------------------
+
+let visualAlertContainer = null;
+let visualAlertStylesInjected = false;
+
+function ensureVisualAlertStyles() {
+  if (visualAlertStylesInjected) return;
+  visualAlertStylesInjected = true;
+
+  const style = document.createElement('style');
+  style.id = 'findhub-alert-styles';
+  style.textContent = `
+    #findhub-alert-container {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      pointer-events: none;
+    }
+    .findhub-alert {
+      pointer-events: auto;
+      background: #1f2937;
+      color: #fff;
+      border-left: 4px solid #4F46E5;
+      border-radius: 8px;
+      padding: 12px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      animation: findhub-alert-in 0.25s ease-out, findhub-alert-flash 1s ease-in-out 2;
+    }
+    .findhub-alert.findhub-alert-out {
+      animation: findhub-alert-out 0.3s ease-in forwards;
+    }
+    .findhub-alert-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    .findhub-alert-close {
+      margin-left: auto;
+      cursor: pointer;
+      opacity: 0.6;
+      font-size: 16px;
+      line-height: 1;
+      background: none;
+      border: none;
+      color: inherit;
+      padding: 0 2px;
+    }
+    .findhub-alert-close:hover { opacity: 1; }
+    .findhub-alert-body { font-size: 12px; color: #D1D5DB; word-break: break-word; }
+    .findhub-alert-time { font-size: 11px; color: #9CA3AF; margin-top: 4px; }
+    @keyframes findhub-alert-in {
+      from { transform: translateX(120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes findhub-alert-out {
+      to { transform: translateX(120%); opacity: 0; }
+    }
+    @keyframes findhub-alert-flash {
+      0%, 100% { border-left-color: #4F46E5; }
+      50% { border-left-color: #F59E0B; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.5), 0 8px 24px rgba(0, 0, 0, 0.35); }
+    }
+  `;
+  (document.head || document.documentElement).appendChild(style);
+}
+
+function showVisualAlert(personName, newLocation) {
+  ensureVisualAlertStyles();
+
+  if (!visualAlertContainer || !visualAlertContainer.isConnected) {
+    visualAlertContainer = document.createElement('div');
+    visualAlertContainer.id = 'findhub-alert-container';
+    document.body.appendChild(visualAlertContainer);
+  }
+
+  const alert = document.createElement('div');
+  alert.className = 'findhub-alert';
+
+  const title = document.createElement('div');
+  title.className = 'findhub-alert-title';
+
+  const titleText = document.createElement('span');
+  titleText.textContent = `📍 ${personName} moved`;
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'findhub-alert-close';
+  closeBtn.setAttribute('aria-label', 'Dismiss alert');
+  closeBtn.textContent = '×';
+
+  title.append(titleText, closeBtn);
+
+  const body = document.createElement('div');
+  body.className = 'findhub-alert-body';
+  body.textContent = newLocation;
+
+  const time = document.createElement('div');
+  time.className = 'findhub-alert-time';
+  time.textContent = new Date().toLocaleTimeString();
+
+  alert.append(title, body, time);
+  visualAlertContainer.appendChild(alert);
+
+  const dismiss = () => {
+    alert.classList.add('findhub-alert-out');
+    alert.addEventListener('animationend', () => alert.remove(), { once: true });
+  };
+
+  closeBtn.addEventListener('click', dismiss);
+  setTimeout(dismiss, 15000);
 }
 
 // Listen for messages from popup

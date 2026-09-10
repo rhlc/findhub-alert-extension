@@ -20,12 +20,7 @@ monitoringToggle.addEventListener('change', (e) => {
   chrome.storage.local.set({ monitoringEnabled: enabled });
   updateStatus();
   
-  // Notify content script
-  chrome.tabs.query({ url: "https://www.google.com/android/find/*" }, (tabs) => {
-    tabs.forEach(tab => {
-      chrome.tabs.sendMessage(tab.id, { action: 'toggleMonitoring', enabled: enabled });
-    });
-  });
+  notifyContentScripts({ action: 'toggleMonitoring', enabled: enabled });
 });
 
 // Update check interval
@@ -33,12 +28,7 @@ checkIntervalInput.addEventListener('change', (e) => {
   const interval = parseInt(e.target.value) * 1000;
   chrome.storage.local.set({ checkInterval: interval });
   
-  // Notify content script
-  chrome.tabs.query({ url: "https://www.google.com/android/find/*" }, (tabs) => {
-    tabs.forEach(tab => {
-      chrome.tabs.sendMessage(tab.id, { action: 'updateCheckInterval', interval: interval });
-    });
-  });
+  notifyContentScripts({ action: 'updateCheckInterval', interval: interval });
 });
 
 // Clear history
@@ -57,11 +47,31 @@ function updateStatus() {
   }
 }
 
+// Querying tabs by URL requires the broad "tabs" permission in Firefox.
+// Sending to all tabs keeps permissions narrow; non-Find Hub tabs simply have
+// no content-script listener and are ignored.
+function notifyContentScripts(message) {
+  chrome.tabs.query({}, (tabs) => {
+    tabs.forEach((tab) => {
+      if (typeof tab.id !== 'number') return;
+
+      chrome.tabs.sendMessage(tab.id, message, () => {
+        // Read lastError to suppress the expected "no receiver" error for tabs
+        // that do not contain this extension's content script.
+        void chrome.runtime.lastError;
+      });
+    });
+  });
+}
+
 function displayHistory(history) {
-  historyContainer.innerHTML = '';
+  historyContainer.replaceChildren();
   
   if (history.length === 0) {
-    historyContainer.innerHTML = '<div style="color: #9CA3AF; text-align: center; padding: 10px; font-size: 12px;">No recent activity</div>';
+    const emptyMessage = document.createElement('div');
+    emptyMessage.style.cssText = 'color: #9CA3AF; text-align: center; padding: 10px; font-size: 12px;';
+    emptyMessage.textContent = 'No recent activity';
+    historyContainer.appendChild(emptyMessage);
     return;
   }
   
@@ -69,11 +79,20 @@ function displayHistory(history) {
   history.slice(-5).reverse().forEach(item => {
     const div = document.createElement('div');
     div.className = 'history-item';
-    div.innerHTML = `
-      <div class="history-person">${item.person}</div>
-      <div class="history-location">📍 ${item.newLocation.substring(0, 50)}...</div>
-      <div class="history-time">${item.timestamp}</div>
-    `;
+
+    const person = document.createElement('div');
+    person.className = 'history-person';
+    person.textContent = item.person;
+
+    const location = document.createElement('div');
+    location.className = 'history-location';
+    location.textContent = `📍 ${item.newLocation.substring(0, 50)}...`;
+
+    const time = document.createElement('div');
+    time.className = 'history-time';
+    time.textContent = item.timestamp;
+
+    div.append(person, location, time);
     historyContainer.appendChild(div);
   });
 }
